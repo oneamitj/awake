@@ -1,0 +1,38 @@
+# Awake
+
+> Awake is a free, open-source macOS menu bar app that keeps a Mac from sleeping. Pick 15, 30 or 60 minutes, type a custom number of minutes, or keep it awake until stopped. While active, a live countdown shows in the menu bar.
+
+- Platform: macOS 14 Sonoma or later, universal app (Apple silicon and Intel)
+- Price: free
+- License: MIT
+- Version: 1.0
+- Author: Amit Joshi (https://amitj.me/)
+- Built with: Swift and SwiftUI. Uses the same IOKit power assertions as the `caffeinate` command; it does not simulate mouse or keyboard input.
+
+## Features
+
+- Timers: 15, 30 or 60 minutes, any custom number of minutes, or until stopped (∞)
+- Live countdown in the menu bar while active; add 15 minutes without restarting
+- "Keep display on too" switch: keep the screen lit (presentations) or let it dim while the system stays awake (downloads, builds)
+- Launch at login switch
+- One-click update check against GitHub Releases
+- Lives only in the menu bar: no Dock icon, no windows; only one copy runs at a time
+
+## Install
+
+1. Download the latest `.dmg` (or `.zip`) from https://github.com/oneamitj/awake/releases/latest
+2. Open the DMG and drag Awake into Applications.
+3. Awake is not notarized by Apple yet. On first launch click "Open Anyway" in System Settings > Privacy & Security, or run:
+   `xattr -dr com.apple.quarantine /Applications/Awake.app`
+
+## Build from source
+
+Requires the Xcode command line tools. Clone the repo and run `./build.sh`; output goes to `build/Awake.app`, `build/Awake-<version>.zip` and `build/Awake-<version>.dmg`.
+
+## Links
+
+- [Website](https://amitj.me/awake/): overview, interactive preview, FAQ
+- [Source code](https://github.com/oneamitj/awake): GitHub repository
+- [README](https://raw.githubusercontent.com/oneamitj/awake/main/README.md): install and build notes
+- [Releases](https://github.com/oneamitj/awake/releases): downloads and release notes
+- [Issues](https://github.com/oneamitj/awake/issues): bug reports and feature requests
