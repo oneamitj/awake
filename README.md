@@ -45,7 +45,7 @@ xattr -dr com.apple.quarantine /Applications/Awake.app
 Needs the Xcode command line tools (`xcode-select --install`).
 
 ```bash
-./build.sh                # VERSION=1.1 ./build.sh to set the version
+./build.sh                # VERSION=1.1.1 ./build.sh to set the version
 open build/Awake.app
 ```
 
