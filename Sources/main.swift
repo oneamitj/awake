@@ -109,16 +109,28 @@ final class AwakeController: ObservableObject {
     @Published private(set) var endDate: Date?          // nil = indefinite
     @Published private(set) var remaining: TimeInterval = 0
     @Published private(set) var totalDuration: TimeInterval = 0
+    /// Set by AgentWatcher while a coding agent is working (or within its grace period).
+    @Published private(set) var agentHold = false
     @Published var keepDisplayOn: Bool = UserDefaults.standard.object(forKey: "keepDisplayOn") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(keepDisplayOn, forKey: "keepDisplayOn")
-            if isActive { reassert() }
+            updateAssertion()
         }
     }
 
     private var assertionID: IOPMAssertionID = 0
     private var hasAssertion = false
+    private var assertedKey = ""          // type + reason of the live assertion
     private var ticker: Timer?
+
+    /// Awake for any reason: a timer/manual session or an agent hold.
+    var isAwake: Bool { isActive || agentHold }
+
+    func setAgentHold(_ on: Bool) {
+        guard on != agentHold else { return }
+        agentHold = on
+        updateAssertion()
+    }
 
     func startIndefinite() { start(minutes: nil) }
 
@@ -130,7 +142,8 @@ final class AwakeController: ObservableObject {
             totalDuration = 0
             endDate = nil
         }
-        reassert()
+        isActive = true
+        updateAssertion()
         isActive = hasAssertion
         tick()
         startTicker()
@@ -146,11 +159,11 @@ final class AwakeController: ObservableObject {
     func stop() {
         ticker?.invalidate()
         ticker = nil
-        releaseAssertion()
         isActive = false
         endDate = nil
         remaining = 0
         totalDuration = 0
+        updateAssertion()   // an agent hold may keep it
     }
 
     var progress: Double {
@@ -160,17 +173,21 @@ final class AwakeController: ObservableObject {
 
     // MARK: private
 
-    private func reassert() {
+    /// One assertion covers both sources. Recreated only when its type or reason changes.
+    private func updateAssertion() {
+        guard isAwake else { releaseAssertion(); return }
+        let type = keepDisplayOn ? kIOPMAssertionTypePreventUserIdleDisplaySleep
+                                 : kIOPMAssertionTypePreventUserIdleSystemSleep
+        let reason = isActive ? "Awake: keeping Mac awake" : "Awake: a coding agent is working"
+        let key = type + reason
+        if hasAssertion && key == assertedKey { return }
         releaseAssertion()
-        let type = (keepDisplayOn
-                    ? kIOPMAssertionTypePreventUserIdleDisplaySleep
-                    : kIOPMAssertionTypePreventUserIdleSystemSleep) as CFString
-        let reason = "Awake: keeping Mac awake" as CFString
-        let result = IOPMAssertionCreateWithName(type,
+        let result = IOPMAssertionCreateWithName(type as CFString,
                                                  IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                 reason,
+                                                 reason as CFString,
                                                  &assertionID)
         hasAssertion = (result == kIOReturnSuccess)
+        assertedKey = hasAssertion ? key : ""
     }
 
     private func releaseAssertion() {
@@ -228,6 +245,8 @@ struct MenuBarLabel: View {
     var body: some View {
         if ctl.isActive {
             Image(nsImage: coffeeLabel(ctl.endDate != nil ? formatClock(ctl.remaining) : "∞"))
+        } else if ctl.agentHold {
+            Image(nsImage: coffeeLabel("agent"))
         } else {
             Image(systemName: "cup.and.saucer")
         }
@@ -263,6 +282,7 @@ struct PanelView: View {
     @ObservedObject var ctl: AwakeController
     @ObservedObject var login: LoginItem
     @ObservedObject var update: UpdateChecker
+    @ObservedObject var agents: AgentWatcher
     @State private var customMinutes: String = ""
     @FocusState private var customFocused: Bool
 
@@ -299,6 +319,13 @@ struct PanelView: View {
             }
 
             Divider()
+            VStack(alignment: .leading, spacing: 3) {
+                settingRow("Keep awake while agents work", isOn: $agents.enabled)
+                    .help("Stays awake while Claude Code, Codex, Gemini CLI, Kiro CLI or another coding agent is busy, and for 10 minutes after. Closing the lid still sleeps the Mac.")
+                if agents.enabled {
+                    agentStatus.font(.caption).foregroundStyle(.secondary)
+                }
+            }
             settingRow("Keep display on too", isOn: $ctl.keepDisplayOn)
             settingRow("Launch at login", isOn: Binding(
                 get: { login.isEnabled },
@@ -341,12 +368,14 @@ struct PanelView: View {
 
     private var header: some View {
         HStack {
-            Image(systemName: ctl.isActive ? "cup.and.saucer.fill" : "cup.and.saucer")
+            Image(systemName: ctl.isAwake ? "cup.and.saucer.fill" : "cup.and.saucer")
                 .font(.title2)
-                .foregroundStyle(ctl.isActive ? coffeeAccent : Color.secondary)
+                .foregroundStyle(ctl.isAwake ? coffeeAccent : Color.secondary)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Awake").font(.headline)
-                Text(ctl.isActive ? "Mac will stay awake" : "Normal sleep behavior")
+                Text(ctl.isActive ? "Mac will stay awake"
+                     : ctl.agentHold ? "Awake while agents work"
+                     : "Normal sleep behavior")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -414,6 +443,24 @@ struct PanelView: View {
         .accessibilityLabel(update.help)
     }
 
+    /// One line under the agent switch: who is working, or when sleep is allowed again.
+    @ViewBuilder private var agentStatus: some View {
+        if !agents.working.isEmpty {
+            Label("\(names(agents.working)) working", systemImage: "circle.fill")
+                .labelStyle(StatusDotLabel())
+        } else if let left = agents.graceLeft {
+            Text("\(names(agents.running.isEmpty ? ["Agent"] : agents.running)) idle · sleep allowed in \(Int((left / 60).rounded(.up))) min")
+        } else if !agents.running.isEmpty {
+            Text("\(names(agents.running)) idle · sleep allowed")
+        } else {
+            Text("No coding agent running")
+        }
+    }
+
+    private func names(_ list: [String]) -> String {
+        list.count <= 2 ? list.joined(separator: ", ") : "\(list[0]) +\(list.count - 1)"
+    }
+
     /// Label on the left, switch pinned to the right edge.
     private func settingRow(_ title: String, isOn: Binding<Bool>) -> some View {
         HStack {
@@ -440,6 +487,16 @@ struct PanelView: View {
     }
 }
 
+/// Small coffee dot before the text.
+struct StatusDotLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 6)).foregroundStyle(coffeeAccent)
+            configuration.title
+        }
+    }
+}
+
 // MARK: - Single instance
 
 /// Takes an exclusive, non-blocking lock on a per-user file. The lock lives as long as
@@ -458,11 +515,16 @@ func acquireSingleInstanceLock() -> Bool {
 
 @main
 struct AwakeApp: App {
-    @StateObject private var ctl = AwakeController()
+    @StateObject private var ctl: AwakeController
     @StateObject private var login = LoginItem()
     @StateObject private var update = UpdateChecker()
+    @StateObject private var agents: AgentWatcher
 
     init() {
+        if CommandLine.arguments.contains("--scan-agents") { runAgentScanDiagnostic() }
+        let controller = AwakeController()
+        _ctl = StateObject(wrappedValue: controller)
+        _agents = StateObject(wrappedValue: AgentWatcher(controller: controller))
         if !acquireSingleInstanceLock() {
             exit(0)   // another Awake is already in the menu bar
         }
@@ -472,7 +534,7 @@ struct AwakeApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PanelView(ctl: ctl, login: login, update: update)
+            PanelView(ctl: ctl, login: login, update: update, agents: agents)
         } label: {
             MenuBarLabel(ctl: ctl)
         }

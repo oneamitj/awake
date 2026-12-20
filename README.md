@@ -10,10 +10,22 @@
 
 - Cup icon in the menu bar. While active it becomes a coffee-colored pill with a live countdown (`14:32`, or `∞`).
 - Keep awake for 15, 30 or 60 minutes, any number of minutes, or until stopped. **+15m** extends a running timer.
+- **Keep awake while agents work**: stays awake while a coding agent is busy, so long agent sessions aren't cut off by sleep. The pill reads `agent` while it holds.
 - Optional "keep display on too" (otherwise only system sleep is blocked).
 - Launch at login, and a one-click check for updates.
 
 Requires macOS 14 or later. Universal binary (Apple silicon and Intel).
+
+## Coding agents
+
+With **Keep awake while agents work** on, Awake looks for these agents every 10 seconds: Claude Code (CLI, desktop app and IDE extensions), Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code.
+
+- An agent counts as working while it, or anything it started (builds, tests, shells), is using CPU. An agent left open at its prompt doesn't keep the Mac up.
+- After the last work, Awake waits 10 minutes before allowing sleep, which covers long waits for a model reply.
+- Detection runs as you, with no admin rights, and reads only process names, arguments and CPU time.
+- Closing the lid still sleeps the Mac; macOS doesn't let apps block that.
+
+To see what Awake detects, run `/Applications/Awake.app/Contents/MacOS/Awake --scan-agents`.
 
 ## Install
 

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Awake: free menu bar app to keep your Mac awake</title>
-<meta name="description" content="Awake is a free, open-source macOS menu bar app that stops your Mac from sleeping for 15, 30 or 60 minutes, a custom time, or until you stop it, with a live countdown in the menu bar.">
-<meta name="keywords" content="keep Mac awake, prevent Mac sleep, macOS menu bar app, caffeinate GUI, stop Mac from sleeping, keep display on, Mac sleep timer">
+<title>Awake: keep your Mac awake, even while coding agents work</title>
+<meta name="description" content="Awake is a free, open-source macOS menu bar app that stops your Mac from sleeping for 15, 30 or 60 minutes, a custom time, or until you stop it, with a live countdown in the menu bar. It can also stay awake while Claude Code, Codex or another coding agent is working.">
+<meta name="keywords" content="keep Mac awake, keep Mac awake while Claude Code runs, coding agent sleep, Codex long running, prevent Mac sleep, macOS menu bar app, caffeinate GUI, stop Mac from sleeping, keep display on, Mac sleep timer">
 <meta name="author" content="Amit Joshi">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#6f4e37">
@@ -19,14 +19,14 @@
 <meta property="og:site_name" content="Awake">
 <meta property="og:url" content="https://amitj.me/awake/">
 <meta property="og:title" content="Awake: keep your Mac awake from the menu bar">
-<meta property="og:description" content="Free, open-source macOS menu bar app. Timers, a live countdown in the menu bar, keep display on, launch at login.">
+<meta property="og:description" content="Free, open-source macOS menu bar app. Timers, a live countdown, and stays awake while coding agents like Claude Code or Codex are working.">
 <meta property="og:image" content="https://amitj.me/awake/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Awake coffee cup icon with the text: keep your Mac awake from the menu bar">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Awake: keep your Mac awake from the menu bar">
-<meta name="twitter:description" content="Free, open-source macOS menu bar app with timers and a live countdown.">
+<meta name="twitter:description" content="Free, open-source macOS menu bar app with timers, a live countdown, and an agent-aware mode for long coding-agent sessions.">
 <meta name="twitter:image" content="https://amitj.me/awake/og.png">
 
 <script type="application/ld+json">
@@ -44,7 +44,7 @@
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "macOS 14 or later",
       "processorRequirements": "Apple silicon or Intel (universal binary)",
-      "softwareVersion": "1.0",
+      "softwareVersion": "1.1",
       "downloadUrl": "https://github.com/oneamitj/awake/releases/latest",
       "installUrl": "https://github.com/oneamitj/awake/releases/latest",
       "license": "https://opensource.org/licenses/MIT",
@@ -53,6 +53,7 @@
       "featureList": [
         "Keep awake for 15, 30 or 60 minutes, a custom time, or until stopped",
         "Live countdown in the menu bar",
+        "Stays awake while coding agents (Claude Code, Codex, Gemini CLI, Kiro CLI and others) are working",
         "Add 15 minutes without restarting the timer",
         "Option to keep the display on or let it sleep",
         "Launch at login",
@@ -89,6 +90,8 @@
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. Awake is a universal app for Apple silicon and Intel Macs running macOS 14 Sonoma or later." } },
         { "@type": "Question", "name": "Why does macOS warn me the first time I open Awake?",
           "acceptedAnswer": { "@type": "Answer", "text": "Awake is not notarized by Apple yet. Click Open Anyway in System Settings, Privacy & Security, or run: xattr -dr com.apple.quarantine /Applications/Awake.app" } },
+        { "@type": "Question", "name": "Can Awake keep my Mac awake while Claude Code, Codex or another coding agent runs?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Turn on Keep awake while agents work. Awake detects Claude Code, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code, keeps the Mac awake while one is busy, and allows sleep 10 minutes after it goes idle. Closing the lid still sleeps the Mac." } },
         { "@type": "Question", "name": "Is Awake free?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. Awake is free and open source under the MIT license. The source code is on GitHub." } }
       ]
@@ -208,6 +211,8 @@
   h2 { font-size: 34px; letter-spacing: -0.01em; margin: 0 0 10px; }
   .section-lede { color: var(--muted); margin: 0 0 34px; font-size: 18px; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .feature.wide { grid-column: 1 / -1; }
+  .agent-note { font-size: 11px; color: #b8876a; margin: -4px 0 6px; }
   .feature { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
   .feature .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
   .feature .ic { width: 38px; height: 38px; border-radius: 10px; background: var(--coffee); color: #fff; display: grid; place-items: center; flex: none; }
@@ -307,6 +312,8 @@
         </div>
         <hr>
         <div class="settings">
+          <div class="row between"><span>Keep awake while agents work</span><button class="switch sm on" data-toggle aria-label="Keep awake while agents work"></button></div>
+          <div class="agent-note">● Claude Code working</div>
           <div class="row between"><span>Keep display on too</span><button class="switch sm on" data-toggle aria-label="Keep display on too"></button></div>
           <div class="row between"><span>Launch at login</span><button class="switch sm on" data-toggle aria-label="Launch at login"></button></div>
         </div>
@@ -322,6 +329,10 @@
     <h2 class="rounded">Small app, does one job well</h2>
     <p class="section-lede">No windows, no Dock icon, no settings maze. Click the cup and pick how long.</p>
     <div class="grid">
+      <div class="feature wide">
+        <div class="head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></div><h3>Awake while your agents work</h3></div>
+        <p>Long Claude Code, Codex, Gemini CLI or Kiro sessions can run for hours, and a sleeping Mac cuts them off. Turn on <b>Keep awake while agents work</b> and Awake holds the Mac up only while an agent is busy, then lets it sleep 10 minutes after the agent goes quiet. An agent left idle at its prompt doesn't keep it awake.</p>
+      </div>
       <div class="feature">
         <div class="head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div><h3>Timers that fit</h3></div>
         <p>15, 30 or 60 minutes, any number you type, or until you stop it. Add 15 more minutes without starting over.</p>
@@ -391,6 +402,10 @@
       <details>
         <summary><span>Why does macOS warn me the first time I open Awake?</span></summary>
         <p>Awake isn't notarized by Apple yet. Click Open Anyway in System Settings → Privacy &amp; Security, or run <code>xattr -dr com.apple.quarantine /Applications/Awake.app</code>.</p>
+      </details>
+      <details>
+        <summary><span>Can Awake keep my Mac awake while Claude Code, Codex or another coding agent runs?</span></summary>
+        <p>Yes. Turn on <b>Keep awake while agents work</b>. Awake detects Claude Code, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code, keeps the Mac awake while one is busy, and allows sleep 10 minutes after it goes idle. Closing the lid still sleeps the Mac.</p>
       </details>
       <details>
         <summary><span>Is Awake free?</span></summary>

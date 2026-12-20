@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="${VERSION:-1.0}"
+VERSION="${VERSION:-1.1}"
 APP="build/Awake.app"
 ZIP="build/Awake-${VERSION}.zip"
 
@@ -16,7 +16,7 @@ for ARCH in arm64 x86_64; do
     -target "${ARCH}-apple-macos14.0" \
     -parse-as-library \
     -framework SwiftUI -framework IOKit \
-    Sources/main.swift \
+    Sources/*.swift \
     -o "build/obj/Awake-${ARCH}"
 done
 lipo -create build/obj/Awake-arm64 build/obj/Awake-x86_64 -output "$APP/Contents/MacOS/Awake"
