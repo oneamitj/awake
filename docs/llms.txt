@@ -13,7 +13,7 @@
 
 - Timers: 15, 30 or 60 minutes, any custom number of minutes, or until stopped (∞)
 - Live countdown in the menu bar while active; add 15 minutes without restarting
-- "Keep awake while agents work" switch: detects coding agents (Claude Code CLI/desktop/IDE extension, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid, Qwen Code) and blocks idle sleep while one is busy (using CPU itself or through builds/tests it started), then allows sleep 10 minutes after it goes idle. An idle agent at its prompt does not keep the Mac awake. Lid close still sleeps the Mac. Run `Awake --scan-agents` to see what is detected.
+- "Keep awake while agents work" switch: detects coding agents (Claude Code CLI/desktop/IDE extension, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid, Qwen Code) and blocks idle sleep while one is busy (using CPU itself or through builds/tests it started), then allows sleep 90 seconds after it goes idle. An idle agent at its prompt does not keep the Mac awake. Lid close still sleeps the Mac. Run `Awake --scan-agents` to see what is detected.
 - "Keep display on too" switch: keep the screen lit (presentations) or let it dim while the system stays awake (downloads, builds)
 - Launch at login switch
 - One-click update check against GitHub Releases

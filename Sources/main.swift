@@ -109,7 +109,7 @@ final class AwakeController: ObservableObject {
     @Published private(set) var endDate: Date?          // nil = indefinite
     @Published private(set) var remaining: TimeInterval = 0
     @Published private(set) var totalDuration: TimeInterval = 0
-    /// Set by AgentWatcher while a coding agent is working (or within its grace period).
+    /// Set by AgentWatcher while a coding agent is working, and briefly after in case it resumes.
     @Published private(set) var agentHold = false
     @Published var keepDisplayOn: Bool = UserDefaults.standard.object(forKey: "keepDisplayOn") as? Bool ?? true {
         didSet {
@@ -321,7 +321,7 @@ struct PanelView: View {
             Divider()
             VStack(alignment: .leading, spacing: 3) {
                 settingRow("Keep awake while agents work", isOn: $agents.enabled)
-                    .help("Stays awake while Claude Code, Codex, Gemini CLI, Kiro CLI or another coding agent is busy, and for 10 minutes after. Closing the lid still sleeps the Mac.")
+                    .help("Stays awake while Claude Code, Codex, Gemini CLI, Kiro CLI or another coding agent is busy, and for 90 seconds after in case it resumes. Closing the lid still sleeps the Mac.")
                 if agents.enabled {
                     agentStatus.font(.caption).foregroundStyle(.secondary)
                 }
@@ -449,7 +449,7 @@ struct PanelView: View {
             Label("\(names(agents.working)) working", systemImage: "circle.fill")
                 .labelStyle(StatusDotLabel())
         } else if let left = agents.graceLeft {
-            Text("\(names(agents.running.isEmpty ? ["Agent"] : agents.running)) idle · sleep allowed in \(Int((left / 60).rounded(.up))) min")
+            Text("\(names(agents.running.isEmpty ? ["Agent"] : agents.running)) paused · waiting \(Int(left.rounded(.up))) s in case it resumes")
         } else if !agents.running.isEmpty {
             Text("\(names(agents.running)) idle · sleep allowed")
         } else {
