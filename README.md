@@ -20,9 +20,11 @@ Requires macOS 14 or later. Universal binary (Apple silicon and Intel).
 
 With **Keep awake while agents work** on, Awake looks for these agents every 10 seconds: Claude Code (CLI, desktop app and IDE extensions), Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code.
 
-- An agent counts as working while it streams a reply, saves its transcript or edits files, or while the builds, tests and shells it started use CPU. An agent left open at its prompt doesn't keep the Mac up.
-- After the last work, Awake waits 90 seconds before allowing sleep, which bridges short pauses between replies.
-- Detection runs as you, with no admin rights, and reads only process names, arguments, CPU time and how many bytes the agent wrote.
+- Claude Code and Codex record when they are in a turn, and Awake goes by that. Sleep is allowed again as soon as the turn ends. A chat left open at its prompt, or Claude Code waiting for your permission, doesn't keep the Mac up.
+- The other agents don't tell, so Awake goes by CPU use, theirs and that of the builds, tests and shells they started. After the last activity it waits 90 seconds before allowing sleep, which bridges short pauses between replies.
+- A command left running in the background after Claude Code or Codex ends its turn doesn't keep the Mac up.
+- Codex doesn't record that it is waiting for your approval. Awake stops holding after 10 minutes without progress.
+- Detection runs as you, with no admin rights. It reads process names, arguments and CPU time, Claude Code's status files (`~/.claude/sessions`), and the turn start and end events in the session files Codex has open. Nothing leaves your Mac.
 - Closing the lid still sleeps the Mac; macOS doesn't let apps block that.
 
 To see what Awake detects, run `/Applications/Awake.app/Contents/MacOS/Awake --scan-agents`.

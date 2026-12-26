@@ -61,12 +61,23 @@ enum AgentCatalog {
 /// Finds agent processes owned by this user and measures the CPU used by each agent
 /// together with everything it started (builds, tests, shells, MCP servers).
 final class AgentScanner {
-    /// Since the previous scan: CPU seconds of the agent process itself and of everything
-    /// below it, and bytes the agent wrote (transcripts, edited files).
-    struct Agent { let pid: pid_t; let name: String; let ownCPU: Double; let childCPU: Double; let wrote: UInt64 }
+    struct Agent {
+        let pid: pid_t
+        let name: String
+        /// CPU seconds since the previous scan, of the agent process itself and of
+        /// everything below it.
+        let ownCPU: Double, childCPU: Double
+        /// Whether the CPU use over the last `window` scans looks like work.
+        let cpuBusy: Bool
+        /// What the agent itself says, if it does (Claude Code and Codex).
+        let reported: Bool?
+
+        var isWorking: Bool { reported ?? cpuBusy }
+    }
 
     private var lastCPU: [pid_t: UInt64] = [:]
-    private var lastWrites: [pid_t: UInt64] = [:]
+    private var history: [pid_t: [(own: Double, kids: Double)]] = [:]
+    private let codexTurns = CodexTurns()
     private var firstScan = true
     private let ticksToNanos: Double = {
         var tb = mach_timebase_info_data_t()
@@ -78,6 +89,7 @@ final class AgentScanner {
         let uid = getuid(), me = getpid()
         var parent: [pid_t: pid_t] = [:]
         var cpu: [pid_t: UInt64] = [:]
+        var started: [pid_t: Date] = [:]
         var agentName: [pid_t: String] = [:]
 
         for pid in allPIDs() where pid > 0 && pid != me {
@@ -89,6 +101,7 @@ final class AgentScanner {
             if let exe = executablePath(pid),
                let name = AgentCatalog.identify(executable: exe, args: { Self.arguments(pid) }) {
                 agentName[pid] = name
+                started[pid] = Date(timeIntervalSince1970: Double(info.pbi_start_tvsec))
             }
         }
 
@@ -107,11 +120,9 @@ final class AgentScanner {
         var children: [pid_t: [pid_t]] = [:]
         for (pid, pp) in parent { children[pp, default: []].append(pid) }
         var result: [Agent] = []
-        var writes: [pid_t: UInt64] = [:]
+        var nextHistory: [pid_t: [(own: Double, kids: Double)]] = [:]
+        var openTranscripts = Set<String>()
         for root in roots {
-            let w = writtenBytes(root)
-            writes[root] = w
-            let wrote = w > (lastWrites[root] ?? w) ? w - (lastWrites[root] ?? w) : 0
             var own: UInt64 = 0, kids: UInt64 = 0, stack = [root], seen = Set<pid_t>()
             while let p = stack.popLast() {
                 guard seen.insert(p).inserted else { continue }
@@ -122,10 +133,30 @@ final class AgentScanner {
                 if p == root { own = used } else { kids += used }
                 stack += children[p] ?? []
             }
-            result.append(Agent(pid: root, name: agentName[root]!, ownCPU: Double(own) / 1e9, childCPU: Double(kids) / 1e9, wrote: wrote))
+            let use = (own: Double(own) / 1e9, kids: Double(kids) / 1e9)
+            let recent = Array(((history[root] ?? []) + [use]).suffix(AgentWatcher.window))
+            nextHistory[root] = recent
+            let busy = AgentWatcher.looksBusy(recent)
+
+            // Ask every agent in the tree: a launcher may only wrap the one doing the work.
+            var reports: [Bool] = []
+            for p in seen {
+                switch agentName[p] {
+                case "Claude Code":
+                    if let r = ClaudeStatus.isWorking(pid: p, processStart: started[p]!) { reports.append(r) }
+                case "Codex":
+                    let transcripts = openFiles(p).filter(CodexTurns.isTranscript)
+                    openTranscripts.formUnion(transcripts)
+                    if let r = codexTurns.isWorking(transcripts: transcripts, busy: busy) { reports.append(r) }
+                default: break
+                }
+            }
+            result.append(Agent(pid: root, name: agentName[root]!, ownCPU: use.own, childCPU: use.kids,
+                                cpuBusy: busy, reported: reports.isEmpty ? nil : reports.contains(true)))
         }
+        codexTurns.keepOnly(openTranscripts)
+        history = nextHistory
         lastCPU = cpu
-        lastWrites = writes
         firstScan = false
         return result
     }
@@ -147,13 +178,23 @@ final class AgentScanner {
         return UInt64(Double(t.pti_total_user + t.pti_total_system) * ticksToNanos)
     }
 
-    /// Bytes this process has written through write calls, since it started.
-    private func writtenBytes(_ pid: pid_t) -> UInt64 {
-        var ri = rusage_info_v4()
-        let ok = withUnsafeMutablePointer(to: &ri) {
-            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+    /// Paths of the files this process has open.
+    private func openFiles(_ pid: pid_t) -> [String] {
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        let bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard bytes > 0 else { return [] }
+        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(bytes) / stride + 16)
+        let filled = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, Int32(fds.count * stride))
+        guard filled > 0 else { return [] }
+        return fds.prefix(Int(filled) / stride).compactMap { fd in
+            guard fd.proc_fdtype == UInt32(PROX_FDTYPE_VNODE) else { return nil }
+            var info = vnode_fdinfowithpath()
+            let size = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
+            guard proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &info, size) == size else { return nil }
+            return withUnsafeBytes(of: &info.pvip.vip_path) {
+                String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self)
+            }
         }
-        return ok == 0 ? ri.ri_logical_writes : 0
     }
 
     private func executablePath(_ pid: pid_t) -> String? {
@@ -186,12 +227,13 @@ final class AgentScanner {
 
 // MARK: - Watcher
 
-/// While enabled, scans every 10 s. Over the last 20 s, an agent counts as working when
-/// its own process used `busyOwnCPU` seconds of CPU or wrote to disk (streaming a reply,
-/// saving its transcript, editing files), or the processes it started used `busyChildCPU`
-/// (builds, tests). Measured on Claude Code: working uses 0.05–0.15 s of CPU per 10 s,
-/// idle 0.01–0.03 and writes nothing. After an agent goes idle the hold lasts `grace`
-/// more in case it resumes (a pause between replies), then drops.
+/// While enabled, scans every 10 s. Claude Code and Codex record when they are in a turn,
+/// and that decides (see AgentStatus.swift): the hold drops as soon as the turn ends.
+/// For other agents, or when that record is missing, it is a guess from CPU use over the
+/// last 20 s: `busyOwnCPU` seconds by the agent's own process, or `busyChildCPU` by the
+/// processes it started (builds, tests). After a guess, the hold lasts `grace` more in
+/// case the agent was only pausing between replies.
+/// Disk writes are not a sign of work: an idle Codex writes logs every few seconds.
 @MainActor
 final class AgentWatcher: ObservableObject {
     nonisolated static let interval: TimeInterval = 10
@@ -208,10 +250,10 @@ final class AgentWatcher: ObservableObject {
     }
     @Published private(set) var running: [String] = []   // agents open now
     @Published private(set) var working: [String] = []   // agents busy now
-    @Published private(set) var lastWork: Date?
+    @Published private(set) var paused: [String] = []    // agents held for by `grace`
+    private var lastGuess: Date?                         // when CPU use last looked like work
 
     private let scanner = AgentScanner()
-    private var history: [pid_t: [(own: Double, kids: Double, wrote: UInt64)]] = [:]
     private var timer: Timer?
     private let controller: AwakeController
 
@@ -220,9 +262,9 @@ final class AgentWatcher: ObservableObject {
         if enabled { start() }
     }
 
-    /// Seconds left of the post-work wait, while holding after the agent went idle.
+    /// Seconds left of the wait after an agent that doesn't report its state went quiet.
     var graceLeft: TimeInterval? {
-        guard let last = lastWork else { return nil }
+        guard let last = lastGuess else { return nil }
         let left = Self.grace - Date().timeIntervalSince(last)
         return left > 0 ? left : nil
     }
@@ -240,33 +282,28 @@ final class AgentWatcher: ObservableObject {
     private func stop() {
         timer?.invalidate()
         timer = nil
-        history = [:]
-        running = []; working = []; lastWork = nil
+        running = []; working = []; paused = []; lastGuess = nil
         controller.setAgentHold(false)
     }
 
     private func tick() {
         let agents = scanner.scan()
-        var busy: [String] = []
-        var next: [pid_t: [(own: Double, kids: Double, wrote: UInt64)]] = [:]
-        for a in agents {
-            let h = Array(((history[a.pid] ?? []) + [(a.ownCPU, a.childCPU, a.wrote)]).suffix(Self.window))
-            next[a.pid] = h
-            if Self.isWorking(h) { busy.append(a.name) }
-        }
-        history = next
         running = Self.unique(agents.map(\.name))
-        working = Self.unique(busy)
-        if !working.isEmpty { lastWork = Date() }
-        else if graceLeft == nil { lastWork = nil }
-        controller.setAgentHold(lastWork != nil)
+        working = Self.unique(agents.filter(\.isWorking).map(\.name))
+        let guessed = agents.filter { $0.reported == nil && $0.cpuBusy }
+        if !guessed.isEmpty {
+            lastGuess = Date()
+            paused = Self.unique(guessed.map(\.name))
+        } else if graceLeft == nil {
+            lastGuess = nil
+            paused = []
+        }
+        controller.setAgentHold(!working.isEmpty || lastGuess != nil)
     }
 
-    /// The busy rule, over the last `window` scans of one agent.
-    nonisolated static func isWorking(_ h: [(own: Double, kids: Double, wrote: UInt64)]) -> Bool {
-        h.reduce(0) { $0 + $1.own } >= busyOwnCPU
-            || h.reduce(0) { $0 + $1.kids } >= busyChildCPU
-            || h.contains { $0.wrote > 0 }
+    /// The CPU guess, over the last `window` scans of one agent.
+    nonisolated static func looksBusy(_ h: [(own: Double, kids: Double)]) -> Bool {
+        h.reduce(0) { $0 + $1.own } >= busyOwnCPU || h.reduce(0) { $0 + $1.kids } >= busyChildCPU
     }
 
     private static func unique(_ names: [String]) -> [String] {
@@ -278,7 +315,6 @@ final class AgentWatcher: ObservableObject {
 /// `Awake --scan-agents`: prints what the watcher sees every 10 s, for tuning.
 func runAgentScanDiagnostic() -> Never {
     let scanner = AgentScanner()
-    var history: [pid_t: [(own: Double, kids: Double, wrote: UInt64)]] = [:]
     _ = scanner.scan()
     print("Scanning every \(Int(AgentWatcher.interval)) s (Ctrl-C to stop)…")
     while true {
@@ -287,10 +323,9 @@ func runAgentScanDiagnostic() -> Never {
         let stamp = Date().formatted(date: .omitted, time: .standard)
         if agents.isEmpty { print("\(stamp)  no agents") }
         for a in agents.sorted(by: { $0.pid < $1.pid }) {
-            let h = Array(((history[a.pid] ?? []) + [(a.ownCPU, a.childCPU, a.wrote)]).suffix(AgentWatcher.window))
-            history[a.pid] = h
-            let verdict = AgentWatcher.isWorking(h) ? "WORKING" : "idle"
-            print("\(stamp)  pid \(a.pid)  \(a.name)  \(verdict)  own \(String(format: "%.3f", a.ownCPU)) s  children \(String(format: "%.3f", a.childCPU)) s  wrote \(a.wrote) B")
+            let verdict = a.isWorking ? "WORKING" : "idle"
+            let source = a.reported == nil ? "guessed from CPU" : "reported by agent"
+            print("\(stamp)  pid \(a.pid)  \(a.name)  \(verdict) (\(source))  own \(String(format: "%.3f", a.ownCPU)) s  children \(String(format: "%.3f", a.childCPU)) s")
         }
         fflush(stdout)
     }

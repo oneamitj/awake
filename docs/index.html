@@ -91,7 +91,7 @@
         { "@type": "Question", "name": "Why does macOS warn me the first time I open Awake?",
           "acceptedAnswer": { "@type": "Answer", "text": "Awake is not notarized by Apple yet. Click Open Anyway in System Settings, Privacy & Security, or run: xattr -dr com.apple.quarantine /Applications/Awake.app" } },
         { "@type": "Question", "name": "Can Awake keep my Mac awake while Claude Code, Codex or another coding agent runs?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Turn on Keep awake while agents work. Awake detects Claude Code, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code, keeps the Mac awake while one is busy, and allows sleep 90 seconds after it goes idle. Closing the lid still sleeps the Mac." } },
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Turn on Keep awake while agents work. Awake detects Claude Code, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code, and keeps the Mac awake while one is working. Sleep is allowed again when Claude Code or Codex ends its turn, or 90 seconds after another agent goes quiet. Closing the lid still sleeps the Mac." } },
         { "@type": "Question", "name": "Is Awake free?",
           "acceptedAnswer": { "@type": "Answer", "text": "Yes. Awake is free and open source under the MIT license. The source code is on GitHub." } }
       ]
@@ -331,7 +331,7 @@
     <div class="grid">
       <div class="feature wide">
         <div class="head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></div><h3>Awake while your agents work</h3></div>
-        <p>Long Claude Code, Codex, Gemini CLI or Kiro sessions can run for hours, and a sleeping Mac cuts them off. Turn on <b>Keep awake while agents work</b> and Awake holds the Mac up only while an agent is busy, then lets it sleep 90 seconds after the agent goes quiet. An agent left idle at its prompt doesn't keep it awake.</p>
+        <p>Long Claude Code, Codex, Gemini CLI or Kiro sessions can run for hours, and a sleeping Mac cuts them off. Turn on <b>Keep awake while agents work</b> and Awake holds the Mac up only while an agent is working, then lets it sleep again. An agent left idle at its prompt doesn't keep it awake.</p>
       </div>
       <div class="feature">
         <div class="head"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></div><h3>Timers that fit</h3></div>
@@ -405,7 +405,7 @@
       </details>
       <details>
         <summary><span>Can Awake keep my Mac awake while Claude Code, Codex or another coding agent runs?</span></summary>
-        <p>Yes. Turn on <b>Keep awake while agents work</b>. Awake detects Claude Code, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code, keeps the Mac awake while one is busy, and allows sleep 90 seconds after it goes idle. Closing the lid still sleeps the Mac.</p>
+        <p>Yes. Turn on <b>Keep awake while agents work</b>. Awake detects Claude Code, Codex, Gemini CLI, Kiro CLI, Amazon Q, Cursor Agent, opencode, Amp, Aider, Copilot CLI, Goose, Crush, Droid and Qwen Code, and keeps the Mac awake while one is working. Sleep is allowed again when Claude Code or Codex ends its turn, or 90 seconds after another agent goes quiet. Closing the lid still sleeps the Mac.</p>
       </details>
       <details>
         <summary><span>Is Awake free?</span></summary>

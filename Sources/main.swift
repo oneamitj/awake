@@ -321,7 +321,7 @@ struct PanelView: View {
             Divider()
             VStack(alignment: .leading, spacing: 3) {
                 settingRow("Keep awake while agents work", isOn: $agents.enabled)
-                    .help("Stays awake while Claude Code, Codex, Gemini CLI, Kiro CLI or another coding agent is busy, and for 90 seconds after in case it resumes. Closing the lid still sleeps the Mac.")
+                    .help("Stays awake while Claude Code, Codex, Gemini CLI, Kiro CLI or another coding agent is working. Closing the lid still sleeps the Mac.")
                 if agents.enabled {
                     agentStatus.font(.caption).foregroundStyle(.secondary)
                 }
@@ -449,7 +449,7 @@ struct PanelView: View {
             Label("\(names(agents.working)) working", systemImage: "circle.fill")
                 .labelStyle(StatusDotLabel())
         } else if let left = agents.graceLeft {
-            Text("\(names(agents.running.isEmpty ? ["Agent"] : agents.running)) paused · waiting \(Int(left.rounded(.up))) s in case it resumes")
+            Text("\(names(agents.paused)) paused · waiting \(Int(left.rounded(.up))) s in case it resumes")
         } else if !agents.running.isEmpty {
             Text("\(names(agents.running)) idle · sleep allowed")
         } else {
