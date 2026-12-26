@@ -41,7 +41,11 @@ enum AgentCatalog {
 
     /// Display name if this process is an agent, from its executable path and arguments.
     static func identify(executable: String, args: () -> [String]) -> String? {
-        let base = (executable as NSString).lastPathComponent
+        var base = (executable as NSString).lastPathComponent
+        // Claude Code's npm package names its binary claude.exe on every platform, and its
+        // native installer names it by version: ~/.local/share/claude/versions/2.1.358.
+        if base.hasSuffix(".exe") { base.removeLast(4) }
+        if executable.contains("/claude/versions/") { base = "claude" }
         if let name = executables[base] { return name }
         guard isInterpreter(base) else { return nil }
         let argv = args()
