@@ -56,6 +56,8 @@ Outputs `build/Awake.app`, `build/Awake-<version>.zip` and `build/Awake-<version
 - If Xcode 26 is installed, the build also compiles `Icon/AppIcon.icon` so macOS 26's dark and tinted icon styles keep the coffee look. Without Xcode the app still has its classic icon.
 - The DMG window is styled by Finder, so the first build asks to let Terminal control Finder. `NO_DMG_STYLE=1 ./build.sh` skips it.
 
+To release, raise the version in `build.sh`, add `release-notes/<version>.md`, push to `main`, then run the **Release** workflow from the Actions tab. It builds the app on a GitHub Mac and publishes the zip and dmg.
+
 ## License
 
 [MIT](LICENSE)

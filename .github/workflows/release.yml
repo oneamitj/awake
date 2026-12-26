@@ -1,0 +1,50 @@
+# Builds and publishes the version set in build.sh, with release-notes/<version>.md as
+# its notes. Runs only when started by hand: Actions > Release > Run workflow.
+name: Release
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26   # Xcode 26, for the macOS 26 icon
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # with tags
+          persist-credentials: false
+      - name: Check version and notes
+        run: |
+          VERSION=$(sed -n 's/^VERSION="${VERSION:-\(.*\)}"$/\1/p' build.sh)
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::No version found in build.sh"; exit 1; }
+          [ -s "release-notes/$VERSION.md" ] || { echo "::error::release-notes/$VERSION.md is missing"; exit 1; }
+          RELEASED=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$VERSION" <<<"$RELEASED"; then
+            echo "::error::v$VERSION is already released or drafted. Raise the version in build.sh."; exit 1
+          fi
+          # A tag pushed beforehand is fine if it holds the same app.
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null &&
+             ! git diff --quiet "v$VERSION" HEAD -- Sources Icon Tools build.sh; then
+            echo "::error::Tag v$VERSION points to different source than main."; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Build
+        run: ./build.sh
+      - name: Check the app
+        run: |
+          codesign --verify --deep --strict build/Awake.app
+          lipo build/Awake.app/Contents/MacOS/Awake -verify_arch arm64 x86_64
+          test -f build/Awake.app/Contents/Resources/Assets.car
+          shasum -a 256 "build/Awake-$VERSION.dmg" "build/Awake-$VERSION.zip"
+      - name: Publish
+        run: |
+          gh release create "v$VERSION" "build/Awake-$VERSION.dmg" "build/Awake-$VERSION.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Awake $VERSION" --notes-file "release-notes/$VERSION.md"
